@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>GymFix</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Outfit', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Outfit', sans-serif; }
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0); }
+    .safe-top { padding-top: env(safe-area-inset-top, 0); }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen safe-top">
+  <div class="max-w-md mx-auto min-h-screen flex flex-col pb-20 safe-bottom">
+    <header class="px-4 py-4 safe-top border-b border-slate-700/50">
+      <h1 class="text-xl font-bold text-orange-500">GymFix</h1>
+      <p class="text-slate-400 text-sm mt-0.5">Mantenimiento · Multisede</p>
+    </header>
+
+    <div id="error-msg" class="hidden mx-4 mt-3 p-3 rounded-xl bg-red-500/20 text-red-300 text-sm"></div>
+    <div id="success-msg" class="hidden mx-4 mt-3 p-3 rounded-xl bg-emerald-500/20 text-emerald-300 text-sm"></div>
+
+    <main class="flex-1 overflow-auto px-4 py-4">
+      <!-- Panel Inicio -->
+      <section id="panel-inicio" class="tab-panel">
+        <h2 class="text-lg font-semibold text-slate-200 mb-2">Inicio</h2>
+        <p class="text-slate-400 text-sm mb-4">Correctivo (fallas) y preventivo (mantenimiento programado).</p>
+        <h3 class="text-sm font-semibold text-amber-400/90 uppercase tracking-wide mt-4 mb-2">Correctivo — Pendientes de reparar</h3>
+        <div id="lista-pendientes" class="space-y-3"></div>
+        <h3 class="text-sm font-semibold text-blue-400/90 uppercase tracking-wide mt-6 mb-2">Preventivo — Mantenimientos vencidos</h3>
+        <div id="lista-mantenimientos-vencidos" class="space-y-3"></div>
+      </section>
+
+      <!-- Panel Máquinas -->
+      <section id="panel-maquinas" class="tab-panel hidden">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-lg font-semibold text-slate-200">Máquinas</h2>
+          <button id="btn-nueva-maquina" class="px-3 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-sm font-medium active:scale-95 transition">
+            Nueva máquina
+          </button>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2 mb-3">
+          <input type="text" id="busqueda-maquinas" placeholder="Buscar por nombre o código..." class="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 text-sm placeholder-slate-500 focus:ring-2 focus:ring-orange-500">
+          <select id="filtro-sede-maquinas" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 text-sm focus:ring-2 focus:ring-orange-500 min-w-[140px]">
+            <option value="">Todas las sedes</option>
+          </select>
+        </div>
+        <div id="lista-maquinas" class="space-y-3"></div>
+      </section>
+
+      <!-- Panel Sedes -->
+      <section id="panel-sedes" class="tab-panel hidden">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-semibold text-slate-200">Sedes</h2>
+          <button id="btn-nueva-sede" class="px-3 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-sm font-medium active:scale-95 transition">
+            Nueva sede
+          </button>
+        </div>
+        <div id="lista-sedes" class="space-y-3"></div>
+      </section>
+    </main>
+
+    <!-- Barra de navegación inferior: Inicio, Máquinas, Sedes -->
+    <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-slate-800/95 border-t border-slate-700 flex justify-around items-center py-2 safe-bottom z-40">
+      <button data-tab="inicio" class="tab-nav flex flex-col items-center gap-1 py-2 px-4 rounded-xl text-orange-400 bg-orange-500/20">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        <span class="text-xs font-medium">Inicio</span>
+      </button>
+      <button data-tab="maquinas" class="tab-nav flex flex-col items-center gap-1 py-2 px-4 rounded-xl text-slate-400 hover:text-slate-200">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        <span class="text-xs font-medium">Máquinas</span>
+      </button>
+      <button data-tab="sedes" class="tab-nav flex flex-col items-center gap-1 py-2 px-4 rounded-xl text-slate-400 hover:text-slate-200">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+        <span class="text-xs font-medium">Sedes</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal Programar mantenimiento preventivo -->
+  <div id="modal-preventivo" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-800 rounded-2xl p-6 w-full max-w-sm border border-slate-600 shadow-xl">
+      <h3 class="text-lg font-semibold text-slate-200 mb-4">Programar mantenimiento preventivo</h3>
+      <form id="form-preventivo" class="space-y-4">
+        <input type="hidden" name="maquina_id" id="preventivo-maquina-id" value="">
+        <p id="preventivo-maquina-info" class="text-slate-400 text-sm"></p>
+        <div>
+          <label class="block text-sm font-medium text-slate-400 mb-1">Fecha programada</label>
+          <input type="date" name="fecha_programada" required class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-slate-200 text-base focus:ring-2 focus:ring-orange-500">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-400 mb-1">Recurrencia (opcional)</label>
+          <select name="recurrencia" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-slate-200 text-base focus:ring-2 focus:ring-orange-500">
+            <option value="">Una sola vez</option>
+            <option value="mensual">Mensual</option>
+            <option value="trimestral">Trimestral</option>
+            <option value="semestral">Semestral</option>
+            <option value="anual">Anual</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-400 mb-1">Descripción (opcional)</label>
+          <input type="text" name="descripcion" placeholder="Ej: Revisión general" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-slate-200 text-base focus:ring-2 focus:ring-orange-500">
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="btn-cerrar-preventivo" class="flex-1 py-2 text-slate-400 hover:text-slate-200 text-sm font-medium">Cancelar</button>
+          <button type="submit" class="flex-1 py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-medium text-sm">Programar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal QR para reportar falla -->
+  <div id="modal-qr" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-800 rounded-2xl p-6 w-full max-w-sm border border-slate-600 shadow-xl text-center">
+      <h3 class="text-lg font-semibold text-slate-200 mb-2">QR para reportar falla</h3>
+      <p id="qr-maquina-info" class="text-slate-400 text-sm mb-4"></p>
+      <div id="qr-canvas-wrap" class="flex justify-center my-4"></div>
+      <p class="text-slate-500 text-xs">Escanear para abrir el reporte de falla de esta máquina.</p>
+      <button type="button" id="btn-cerrar-qr" class="mt-4 w-full py-2 text-slate-400 hover:text-slate-200 text-sm font-medium">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- Modal Nueva Sede -->
+  <div id="modal-sede" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-800 rounded-2xl p-6 w-full max-w-sm border border-slate-600 shadow-xl">
+      <h3 class="text-lg font-semibold text-slate-200 mb-4">Nueva sede</h3>
+      <form id="form-sede" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-400 mb-1">Nombre</label>
+          <input type="text" name="nombre" required placeholder="Ej: Centro ciudad" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-slate-200 text-base focus:ring-2 focus:ring-orange-500">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-400 mb-1">Dirección</label>
+          <input type="text" name="direccion" required placeholder="Ej: Calle Mayor 1" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-slate-200 text-base focus:ring-2 focus:ring-orange-500">
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="btn-cerrar-modal-sede" class="flex-1 py-2 text-slate-400 hover:text-slate-200 text-sm font-medium">Cancelar</button>
+          <button type="submit" class="flex-1 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-medium text-sm">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Reportar Falla (táctil) -->
+  <div id="modal-reporte" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4 overflow-y-auto">
+    <div class="bg-slate-800 rounded-2xl p-6 w-full max-w-sm border border-slate-600 shadow-xl my-4 touch-manipulation">
+      <h3 class="text-lg font-semibold text-slate-200 mb-1">Reportar falla</h3>
+      <p id="reporte-maquina-info" class="text-slate-400 text-sm mb-4"></p>
+      <form id="form-reporte" class="space-y-5">
+        <input type="hidden" name="maquina_id" id="reporte-maquina-id" value="">
+        <div>
+          <p class="text-sm font-medium text-slate-400 mb-3">Fallas detectadas (marca las que apliquen)</p>
+          <div class="space-y-2.5">
+            <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-900/80 border border-slate-600 cursor-pointer active:bg-slate-700/50 min-h-[44px]">
+              <input type="checkbox" name="tipo_falla" value="cables_poleas" class="w-5 h-5 rounded border-slate-500 text-orange-500 focus:ring-orange-500">
+              <span class="text-slate-200">Cables / Poleas</span>
+            </label>
+            <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-900/80 border border-slate-600 cursor-pointer active:bg-slate-700/50 min-h-[44px]">
+              <input type="checkbox" name="tipo_falla" value="ruido_extrano" class="w-5 h-5 rounded border-slate-500 text-orange-500 focus:ring-orange-500">
+              <span class="text-slate-200">Ruido extraño</span>
+            </label>
+            <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-900/80 border border-slate-600 cursor-pointer active:bg-slate-700/50 min-h-[44px]">
+              <input type="checkbox" name="tipo_falla" value="pantalla_electronica" class="w-5 h-5 rounded border-slate-500 text-orange-500 focus:ring-orange-500">
+              <span class="text-slate-200">Pantalla / Electrónica</span>
+            </label>
+            <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-900/80 border border-slate-600 cursor-pointer active:bg-slate-700/50 min-h-[44px]">
+              <input type="checkbox" name="tipo_falla" value="tapiceria" class="w-5 h-5 rounded border-slate-500 text-orange-500 focus:ring-orange-500">
+              <span class="text-slate-200">Tapicería</span>
+            </label>
+          </div>
+          <input type="text" name="otro" placeholder="Otro (especificar)" maxlength="80" class="mt-2 w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-slate-200 text-base placeholder-slate-500 focus:ring-2 focus:ring-orange-500">
+        </div>
+        <div>
+          <p class="text-sm font-medium text-slate-400 mb-3">Gravedad</p>
+          <div class="space-y-2">
+            <label class="flex items-center gap-3 p-3 rounded-xl border-2 border-transparent cursor-pointer gravedad-option bg-slate-900/80 border-slate-600 active:scale-[0.99] min-h-[48px]" data-value="critica">
+              <span class="text-xl" aria-hidden="true">🔴</span>
+              <span class="text-slate-200">Crítica — Máquina inutilizada</span>
+              <input type="radio" name="nivel_gravedad" value="critica" class="sr-only">
+            </label>
+            <label class="flex items-center gap-3 p-3 rounded-xl border-2 border-transparent cursor-pointer gravedad-option bg-slate-900/80 border-slate-600 active:scale-[0.99] min-h-[48px]" data-value="media">
+              <span class="text-xl" aria-hidden="true">🟡</span>
+              <span class="text-slate-200">Media — Funciona pero es incómodo</span>
+              <input type="radio" name="nivel_gravedad" value="media" class="sr-only">
+            </label>
+            <label class="flex items-center gap-3 p-3 rounded-xl border-2 border-transparent cursor-pointer gravedad-option bg-slate-900/80 border-slate-600 active:scale-[0.99] min-h-[48px]" data-value="baja">
+              <span class="text-xl" aria-hidden="true">🔵</span>
+              <span class="text-slate-200">Baja — Solo falla estética</span>
+              <input type="radio" name="nivel_gravedad" value="baja" class="sr-only">
+            </label>
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-400 mb-1">Descripción breve (opcional)</label>
+          <textarea name="descripcion" rows="2" placeholder="Detalles adicionales..." class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-slate-200 text-base focus:ring-2 focus:ring-orange-500 placeholder-slate-500"></textarea>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="btn-cerrar-modal-reporte" class="flex-1 py-3 text-slate-400 hover:text-slate-200 text-sm font-medium rounded-xl min-h-[44px] touch-manipulation">Cancelar</button>
+          <button type="submit" class="flex-1 py-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-medium text-sm min-h-[44px] touch-manipulation">Enviar reporte</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Nueva Máquina (select de sedes dinámico) -->
+  <div id="modal-maquina" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-800 rounded-2xl p-6 w-full max-w-sm border border-slate-600 shadow-xl max-h-[90vh] overflow-y-auto">
+      <h3 class="text-lg font-semibold text-slate-200 mb-4">Nueva máquina</h3>
+      <form id="form-maquina" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-400 mb-1">Sede</label>
+          <select name="sede_id" required class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-slate-200 text-base focus:ring-2 focus:ring-orange-500">
+            <option value="">Cargando sedes...</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-400 mb-1">Nombre</label>
+          <input type="text" name="nombre" required placeholder="Ej: Cinta de correr 1" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-slate-200 text-base focus:ring-2 focus:ring-orange-500">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-400 mb-1">Marca</label>
+          <input type="text" name="marca" required placeholder="Ej: Technogym" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-slate-200 text-base focus:ring-2 focus:ring-orange-500">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-400 mb-1">Estado</label>
+          <select name="estado" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-slate-200 text-base focus:ring-2 focus:ring-orange-500">
+            <option value="operativa">Operativa</option>
+            <option value="en_reparacion">En reparación</option>
+            <option value="fuera_de_servicio">Fuera de servicio</option>
+          </select>
+        </div>
+        <p class="text-slate-500 text-xs">El código interno (ej. MAQ-001) se asigna automáticamente.</p>
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="btn-cerrar-modal-maquina" class="flex-1 py-2 text-slate-400 hover:text-slate-200 text-sm font-medium">Cancelar</button>
+          <button type="submit" class="flex-1 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-medium text-sm">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = 'http://127.0.0.1:8001';
+
+    function showError(msg) {
+      const el = document.getElementById('error-msg');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 5000);
+    }
+
+    function showSuccess(msg) {
+      const el = document.getElementById('success-msg');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 4000);
+    }
+
+    async function api(path, options = {}) {
+      const url = path.startsWith('http') ? path : API_BASE + path;
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json', ...options.headers },
+        ...options
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || res.statusText);
+      }
+      return res.json();
+    }
+
+    // Navegación inferior: Inicio, Máquinas, Sedes
+    document.querySelectorAll('.tab-nav').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-nav').forEach(b => {
+          b.classList.remove('text-orange-400', 'bg-orange-500/20');
+          b.classList.add('text-slate-400');
+        });
+        btn.classList.add('text-orange-400', 'bg-orange-500/20');
+        btn.classList.remove('text-slate-400');
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById('panel-' + btn.dataset.tab).classList.remove('hidden');
+        if (btn.dataset.tab === 'inicio') cargarPendientes();
+        if (btn.dataset.tab === 'maquinas') cargarMaquinas();
+        if (btn.dataset.tab === 'sedes') cargarSedes();
+      });
+    });
+
+    async function marcarComoReparada(maquinaId) {
+      if (!maquinaId) return;
+      try {
+        await api('/api/maquinas/' + maquinaId + '/reparada', { method: 'PATCH' });
+        showSuccess('Máquina marcada en funcionamiento.');
+        cargarPendientes();
+        cargarMaquinas();
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    function badgeGravedadTexto(nivel) {
+      const t = { critica: { icon: '🔴', text: 'Crítica', class: 'bg-red-500/30 text-red-300 border-red-500/50' }, media: { icon: '🟡', text: 'Media', class: 'bg-amber-500/30 text-amber-300 border-amber-500/50' }, baja: { icon: '🔵', text: 'Baja', class: 'bg-blue-500/30 text-blue-300 border-blue-500/50' } };
+      return t[nivel] || t.media;
+    }
+
+    async function cargarMantenimientosVencidos() {
+      const list = document.getElementById('lista-mantenimientos-vencidos');
+      if (!list) return;
+      try {
+        const data = await api('/api/inicio/mantenimientos-vencidos');
+        if (data.length === 0) {
+          list.innerHTML = '<p class="text-slate-500 py-4 text-sm">No hay mantenimientos preventivos vencidos.</p>';
+          return;
+        }
+        list.innerHTML = data.map(v => {
+          const fecha = v.fecha_programada ? new Date(v.fecha_programada).toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+          const recur = v.recurrencia ? ' · ' + v.recurrencia : '';
+          return `
+            <div class="rounded-xl p-4 border-2 bg-slate-800 border-blue-500/40">
+              <p class="font-bold text-blue-400 text-base">${v.codigo_interno}</p>
+              <p class="font-medium text-slate-200 mt-1">${v.nombre}</p>
+              <p class="text-slate-400 text-sm mt-0.5">${v.marca}</p>
+              <p class="text-slate-500 text-xs mt-2">Vencido: ${fecha}${recur}</p>
+              ${v.descripcion ? `<p class="text-slate-400 text-xs mt-1">${v.descripcion.replace(/</g, '&lt;')}</p>` : ''}
+              <button type="button" class="btn-completar-preventivo mt-3 w-full py-2 rounded-lg text-sm font-medium bg-blue-500/20 text-blue-400 border border-blue-500/40" data-mant-id="${v.id}">Marcar realizado</button>
+            </div>
+          `;
+        }).join('');
+        list.querySelectorAll('.btn-completar-preventivo').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            try {
+              await api('/api/mantenimientos/' + btn.dataset.mantId + '/completar', { method: 'PATCH' });
+              showSuccess('Mantenimiento preventivo marcado como realizado.');
+              cargarMantenimientosVencidos();
+            } catch (err) { showError(err.message); }
+          });
+        });
+      } catch (e) {
+        list.innerHTML = '<p class="text-slate-500 py-4 text-sm">Error al cargar.</p>';
+      }
+    }
+
+    async function cargarPendientes() {
+      const list = document.getElementById('lista-pendientes');
+      try {
+        const data = await api('/api/inicio/pendientes');
+        if (data.length === 0) {
+          list.innerHTML = '<p class="text-slate-500 py-4 text-sm">No hay máquinas pendientes de reparar (correctivo).</p>';
+          return;
+        }
+        list.innerHTML = data.map(p => {
+          const g = badgeGravedadTexto(p.nivel_gravedad);
+          const reportes = p.reportes || [];
+          const reportesHtml = reportes.length ? `
+            <div class="mt-3 pt-3 border-t border-slate-600">
+              <p class="text-slate-400 text-xs font-medium mb-2">${reportes.length === 1 ? 'Falla reportada' : reportes.length + ' fallas reportadas'}</p>
+              ${reportes.map((rep, i) => {
+                const gR = badgeGravedadTexto(rep.nivel_gravedad);
+                const fechaR = rep.fecha_reporte ? new Date(rep.fecha_reporte).toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+                const tipos = (rep.tipo_falla || '').split(',').filter(Boolean).map(t => t.replace(/_/g, ' ')).join(', ') || '—';
+                return `
+                  <div class="mb-2 p-2 rounded-lg bg-slate-900/80 text-sm">
+                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium border ${gR.class}">${gR.icon} ${gR.text}</span>
+                    ${fechaR ? `<span class="text-slate-500 text-xs ml-2">${fechaR}</span>` : ''}
+                    <p class="text-slate-300 mt-1">${(rep.descripcion || '—').replace(/</g, '&lt;')}</p>
+                    <p class="text-slate-500 text-xs mt-0.5">Tipo: ${tipos}</p>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : '';
+          return `
+            <div class="rounded-xl p-4 border-2 bg-slate-800 border-slate-700" data-maquina-id="${p.maquina_id}">
+              <div class="flex items-start justify-between gap-2">
+                <p class="font-bold text-orange-400 text-base">${p.codigo_interno}</p>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium border ${g.class}">${g.icon} ${g.text}</span>
+              </div>
+              <p class="font-medium text-slate-200 mt-1">${p.nombre}</p>
+              <p class="text-slate-400 text-sm mt-0.5">${p.marca}</p>
+              ${reportesHtml}
+              <button type="button" class="btn-marcar-reparada mt-3 w-full py-2.5 rounded-lg text-sm font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 hover:bg-emerald-500/30 active:scale-[0.98] transition touch-manipulation min-h-[44px]" data-maquina-id="${p.maquina_id}">Ya reparada</button>
+            </div>
+          `;
+        }).join('');
+        list.querySelectorAll('.btn-marcar-reparada').forEach(btn => {
+          btn.addEventListener('click', () => marcarComoReparada(btn.dataset.maquinaId));
+        });
+      } catch (e) {
+        list.innerHTML = '<p class="text-slate-500 py-4 text-sm">Error al cargar pendientes.</p>';
+      }
+      cargarMantenimientosVencidos();
+    }
+
+    function renderReportesMaquina(reportes) {
+      if (!reportes || reportes.length === 0) return '';
+      return `
+        <div class="mt-3 pt-3 border-t border-slate-600">
+          <p class="text-slate-400 text-xs font-medium mb-2">${reportes.length === 1 ? 'Falla reportada' : reportes.length + ' fallas reportadas'}</p>
+          ${reportes.map(rep => {
+            const gR = badgeGravedadTexto(rep.nivel_gravedad);
+            const fechaR = rep.fecha_reporte ? new Date(rep.fecha_reporte).toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+            const tipos = (rep.tipo_falla || '').split(',').filter(Boolean).map(t => t.replace(/_/g, ' ')).join(', ') || '—';
+            const desc = (rep.descripcion || '—').replace(/</g, '&lt;');
+            return `
+              <div class="mb-2 p-2 rounded-lg bg-slate-900/80 text-sm">
+                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium border ${gR.class}">${gR.icon} ${gR.text}</span>
+                ${fechaR ? `<span class="text-slate-500 text-xs ml-2">${fechaR}</span>` : ''}
+                <p class="text-slate-300 mt-1">${desc}</p>
+                <p class="text-slate-500 text-xs mt-0.5">Tipo: ${tipos}</p>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    let todasLasMaquinas = [];
+    let reportesByMaquinaGlobal = {};
+
+    function aplicarFiltrosMaquinas() {
+      const busqueda = (document.getElementById('busqueda-maquinas')?.value || '').trim().toLowerCase();
+      const sedeId = (document.getElementById('filtro-sede-maquinas')?.value || '').trim();
+      let list = todasLasMaquinas;
+      if (busqueda) list = list.filter(m => (m.codigo_interno || '').toLowerCase().includes(busqueda) || (m.nombre || '').toLowerCase().includes(busqueda) || (m.marca || '').toLowerCase().includes(busqueda));
+      if (sedeId) list = list.filter(m => String(m.sede_id) === String(sedeId));
+      renderListaMaquinas(list);
+    }
+
+    function renderListaMaquinas(maquinas) {
+      const list = document.getElementById('lista-maquinas');
+      if (!list) return;
+      if (maquinas.length === 0) {
+        list.innerHTML = '<p class="text-slate-500 py-6 text-sm">No hay máquinas que coincidan con el filtro.</p>';
+        return;
+      }
+      list.innerHTML = maquinas.map(m => {
+        const reportes = reportesByMaquinaGlobal[m.id] || [];
+        const reportesHtml = renderReportesMaquina(reportes);
+        return `
+          <div class="rounded-xl p-4 shadow-sm border-2 card-maquina ${m.estado === 'fuera_de_servicio' ? 'bg-red-950/40 border-red-500/50' : 'bg-slate-800 border-slate-700'}" data-maquina-id="${m.id}">
+            <div class="flex items-start justify-between gap-2">
+              <p class="font-bold text-orange-400 text-base">${m.codigo_interno}</p>
+              <span class="badge-gravedad shrink-0"></span>
+            </div>
+            <p class="font-medium text-slate-200 mt-1">${m.nombre}</p>
+            <p class="text-slate-400 text-sm mt-0.5">${m.marca}</p>
+            <p class="mt-2"><span class="px-2 py-0.5 rounded text-xs font-medium ${estadoClass(m.estado)}">${m.estado.replace(/_/g, ' ')}</span></p>
+            ${reportesHtml}
+            <div class="mt-3 flex flex-wrap gap-2">
+              ${m.estado === 'fuera_de_servicio' ? `<button type="button" class="btn-marcar-reparada flex-1 min-w-[100px] py-2.5 rounded-lg text-sm font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 hover:bg-emerald-500/30 active:scale-[0.98] transition touch-manipulation min-h-[44px]" data-maquina-id="${m.id}">Ya reparada</button>` : ''}
+              <button type="button" class="btn-reportar-falla flex-1 min-w-[100px] py-2.5 rounded-lg text-sm font-medium bg-red-500/20 text-red-400 border border-red-500/40 hover:bg-red-500/30 active:scale-[0.98] transition touch-manipulation min-h-[44px]" data-maquina-id="${m.id}" data-codigo="${(m.codigo_interno || '').replace(/"/g, '&quot;')}" data-nombre="${(m.nombre || '').replace(/"/g, '&quot;')}">Reportar falla</button>
+              <button type="button" class="btn-preventivo py-2.5 px-3 rounded-lg text-sm font-medium bg-blue-500/20 text-blue-400 border border-blue-500/40 hover:bg-blue-500/30 min-h-[44px]" data-maquina-id="${m.id}" data-codigo="${(m.codigo_interno || '').replace(/"/g, '&quot;')}" data-nombre="${(m.nombre || '').replace(/"/g, '&quot;')}" title="Programar mantenimiento preventivo">Preventivo</button>
+              <button type="button" class="btn-qr py-2.5 px-3 rounded-lg text-sm font-medium bg-slate-600/50 text-slate-300 border border-slate-500/50 hover:bg-slate-500/30 min-h-[44px]" data-maquina-id="${m.id}" data-codigo="${(m.codigo_interno || '').replace(/"/g, '&quot;')}" data-nombre="${(m.nombre || '').replace(/"/g, '&quot;')}" title="Ver QR para reportar falla">QR</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      document.querySelectorAll('.btn-reportar-falla').forEach(btn => {
+        btn.addEventListener('click', () => abrirModalReporte(btn.dataset.maquinaId, btn.dataset.codigo, btn.dataset.nombre));
+      });
+      document.querySelectorAll('.btn-marcar-reparada').forEach(btn => {
+        btn.addEventListener('click', () => marcarComoReparada(btn.dataset.maquinaId));
+      });
+      document.querySelectorAll('.btn-preventivo').forEach(btn => {
+        btn.addEventListener('click', () => abrirModalPreventivo(btn.dataset.maquinaId, btn.dataset.codigo, btn.dataset.nombre));
+      });
+      document.querySelectorAll('.btn-qr').forEach(btn => {
+        btn.addEventListener('click', () => abrirModalQR(btn.dataset.maquinaId, btn.dataset.codigo, btn.dataset.nombre));
+      });
+    }
+
+    async function cargarMaquinas() {
+      const list = document.getElementById('lista-maquinas');
+      try {
+        const [data, reportesRaw, sedesData] = await Promise.all([api('/api/maquinas'), api('/api/reportes'), api('/api/sedes')]);
+        todasLasMaquinas = data || [];
+        const reportesPendientes = (reportesRaw || []).filter(r => r.estado !== 'resuelto');
+        reportesByMaquinaGlobal = {};
+        reportesPendientes.forEach(r => {
+          if (!reportesByMaquinaGlobal[r.maquina_id]) reportesByMaquinaGlobal[r.maquina_id] = [];
+          reportesByMaquinaGlobal[r.maquina_id].push(r);
+        });
+        const filtroSede = document.getElementById('filtro-sede-maquinas');
+        if (filtroSede) {
+          filtroSede.innerHTML = '<option value="">Todas las sedes</option>' + (sedesData || []).map(s => `<option value="${s.id}">${(s.nombre || '').replace(/</g, '&lt;')}</option>`).join('');
+        }
+        if (todasLasMaquinas.length === 0) {
+          list.innerHTML = '<p class="text-slate-500 py-6 text-sm">No hay máquinas. Crea una sede y luego añade una máquina.</p>';
+          return;
+        }
+        aplicarFiltrosMaquinas();
+      } catch (e) {
+        showError('Error al cargar máquinas: ' + e.message);
+      }
+    }
+
+    function estadoClass(estado) {
+      if (estado === 'operativa') return 'bg-emerald-500/30 text-emerald-300';
+      if (estado === 'en_reparacion') return 'bg-amber-500/30 text-amber-300';
+      return 'bg-red-500/30 text-red-300';
+    }
+
+    function abrirModalReporte(maquinaId, codigo, nombre) {
+      document.getElementById('reporte-maquina-id').value = maquinaId;
+      document.getElementById('reporte-maquina-info').textContent = codigo + ' · ' + nombre;
+      document.getElementById('form-reporte').reset();
+      document.getElementById('reporte-maquina-id').value = maquinaId;
+      document.querySelector('#form-reporte input[value="media"]').checked = true;
+      document.querySelectorAll('.gravedad-option').forEach(el => {
+        el.classList.remove('border-red-500', 'border-amber-400', 'border-blue-400');
+        if (el.dataset.value === 'media') el.classList.add('border-amber-400');
+      });
+      document.getElementById('modal-reporte').classList.remove('hidden');
+      document.getElementById('modal-reporte').classList.add('flex');
+    }
+
+    document.querySelectorAll('.gravedad-option').forEach(label => {
+      label.addEventListener('click', () => {
+        document.querySelectorAll('.gravedad-option').forEach(el => el.classList.remove('border-red-500', 'border-amber-400', 'border-blue-400'));
+        if (label.dataset.value === 'critica') label.classList.add('border-red-500');
+        else if (label.dataset.value === 'media') label.classList.add('border-amber-400');
+        else label.classList.add('border-blue-400');
+      });
+    });
+
+    document.getElementById('btn-cerrar-modal-reporte').addEventListener('click', () => {
+      document.getElementById('modal-reporte').classList.add('hidden');
+      document.getElementById('modal-reporte').classList.remove('flex');
+    });
+
+    function abrirModalPreventivo(maquinaId, codigo, nombre) {
+      document.getElementById('preventivo-maquina-id').value = maquinaId;
+      document.getElementById('preventivo-maquina-info').textContent = (codigo || '') + ' · ' + (nombre || '');
+      document.getElementById('form-preventivo').reset();
+      document.getElementById('preventivo-maquina-id').value = maquinaId;
+      document.getElementById('modal-preventivo').classList.remove('hidden');
+      document.getElementById('modal-preventivo').classList.add('flex');
+    }
+    document.getElementById('btn-cerrar-preventivo').addEventListener('click', () => {
+      document.getElementById('modal-preventivo').classList.add('hidden');
+      document.getElementById('modal-preventivo').classList.remove('flex');
+    });
+    document.getElementById('form-preventivo').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = document.getElementById('form-preventivo');
+      const maquinaId = parseInt(form.querySelector('[name="maquina_id"]').value, 10);
+      const fecha = form.querySelector('[name="fecha_programada"]').value;
+      const recurrencia = (form.querySelector('[name="recurrencia"]').value || '').trim() || null;
+      const descripcion = (form.querySelector('[name="descripcion"]').value || '').trim() || null;
+      try {
+        await api('/api/mantenimientos', {
+          method: 'POST',
+          body: JSON.stringify({
+            maquina_id: maquinaId,
+            fecha_programada: fecha ? new Date(fecha + 'T12:00:00').toISOString() : null,
+            descripcion: descripcion,
+            recurrencia: recurrencia
+          })
+        });
+        showSuccess('Mantenimiento preventivo programado.');
+        document.getElementById('modal-preventivo').classList.add('hidden');
+        document.getElementById('modal-preventivo').classList.remove('flex');
+        cargarMantenimientosVencidos();
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+
+    function abrirModalQR(maquinaId, codigo, nombre) {
+      document.getElementById('qr-maquina-info').textContent = (codigo || '') + ' · ' + (nombre || '');
+      const baseUrl = window.location.origin + window.location.pathname;
+      const url = baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'maquina=' + encodeURIComponent(maquinaId);
+      const wrap = document.getElementById('qr-canvas-wrap');
+      wrap.innerHTML = '';
+      const canvas = document.createElement('canvas');
+      wrap.appendChild(canvas);
+      if (typeof QRCode !== 'undefined') {
+        QRCode.toCanvas(canvas, url, { width: 220, margin: 2 }, function (err) {
+          if (err) wrap.innerHTML = '<p class="text-red-400 text-sm">Error al generar QR.</p>';
+        });
+      } else {
+        wrap.innerHTML = '<p class="text-slate-400 text-sm">Cargando librería QR…</p>';
+      }
+      document.getElementById('modal-qr').classList.remove('hidden');
+      document.getElementById('modal-qr').classList.add('flex');
+    }
+    document.getElementById('btn-cerrar-qr').addEventListener('click', () => {
+      document.getElementById('modal-qr').classList.add('hidden');
+      document.getElementById('modal-qr').classList.remove('flex');
+    });
+
+    function badgeGravedadHtml(nivel) {
+      const t = { critica: { icon: '🔴', text: 'Crítica', class: 'bg-red-500/30 text-red-300 border-red-500/50' }, media: { icon: '🟡', text: 'Media', class: 'bg-amber-500/30 text-amber-300 border-amber-500/50' }, baja: { icon: '🔵', text: 'Baja', class: 'bg-blue-500/30 text-blue-300 border-blue-500/50' } };
+      const o = t[nivel] || t.media;
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium border ${o.class}" title="Gravedad: ${o.text}">${o.icon} ${o.text}</span>`;
+    }
+
+    document.getElementById('form-reporte').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = document.getElementById('form-reporte');
+      const fd = new FormData(form);
+      const maquinaId = parseInt(document.getElementById('reporte-maquina-id').value, 10);
+      const checkboxes = form.querySelectorAll('input[name="tipo_falla"]:checked');
+      const otro = (fd.get('otro') || '').trim();
+      const tipos = Array.from(checkboxes).map(cb => cb.value);
+      if (otro) tipos.push('otros');
+      const tipoFalla = tipos.length ? tipos.join(',') : 'otros';
+      const nivelGravedad = fd.get('nivel_gravedad');
+      if (!nivelGravedad) {
+        showError('Selecciona el nivel de gravedad.');
+        return;
+      }
+      if (!tipos.length && !otro) {
+        showError('Marca al menos un tipo de falla o escribe en "Otro".');
+        return;
+      }
+      const textareaDescripcion = form.querySelector('textarea[name="descripcion"]');
+      let descripcion = (textareaDescripcion ? textareaDescripcion.value : (fd.get('descripcion') || '')).trim();
+      if (otro) descripcion = (descripcion ? 'Otro: ' + otro + '. ' + descripcion : 'Otro: ' + otro);
+      if (!descripcion) descripcion = 'Sin descripción';
+
+      const reporteUrl = 'http://127.0.0.1:8001/api/reportes';
+      const reportePayload = {
+        maquina_id: maquinaId,
+        fallas: tipos,
+        gravedad: nivelGravedad,
+        descripcion: descripcion
+      };
+      try {
+        const res = await fetch(reporteUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(reportePayload)
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || res.statusText);
+        }
+        await res.json();
+        showSuccess('Falla reportada. La máquina queda fuera de servicio.');
+        document.getElementById('modal-reporte').classList.add('hidden');
+        document.getElementById('modal-reporte').classList.remove('flex');
+        var card = document.querySelector('.card-maquina[data-maquina-id="' + String(maquinaId) + '"]');
+        if (card) {
+          card.classList.remove('bg-slate-800', 'border-slate-700');
+          card.classList.add('bg-red-950/40', 'border-red-500/50');
+          var estadoSpan = card.querySelector('.px-2.py-0.5.rounded');
+          if (estadoSpan) estadoSpan.textContent = 'fuera de servicio';
+          var badge = card.querySelector('.badge-gravedad');
+          if (badge) badge.innerHTML = badgeGravedadHtml(nivelGravedad);
+        }
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+
+    async function cargarSedes() {
+      const list = document.getElementById('lista-sedes');
+      try {
+        const data = await api('/api/sedes');
+        if (data.length === 0) {
+          list.innerHTML = '<p class="text-slate-500 py-6 text-sm">No hay sedes. Pulsa "Nueva sede" para crear una.</p>';
+          return;
+        }
+        list.innerHTML = data.map(s => `
+          <div class="rounded-xl bg-slate-800 border border-slate-700 p-4">
+            <p class="font-medium text-slate-200">${s.nombre}</p>
+            <p class="text-slate-400 text-sm mt-1">${s.direccion}</p>
+          </div>
+        `).join('');
+      } catch (e) {
+        showError('Error al cargar sedes: ' + e.message);
+      }
+    }
+
+    // Nueva sede
+    document.getElementById('btn-nueva-sede').addEventListener('click', () => {
+      document.getElementById('modal-sede').classList.remove('hidden');
+      document.getElementById('modal-sede').classList.add('flex');
+    });
+    document.getElementById('btn-cerrar-modal-sede').addEventListener('click', () => {
+      document.getElementById('modal-sede').classList.add('hidden');
+      document.getElementById('modal-sede').classList.remove('flex');
+    });
+    document.getElementById('form-sede').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await api('/api/sedes', {
+          method: 'POST',
+          body: JSON.stringify({ nombre: fd.get('nombre'), direccion: fd.get('direccion') })
+        });
+        showSuccess('Sede creada.');
+        document.getElementById('modal-sede').classList.add('hidden');
+        document.getElementById('modal-sede').classList.remove('flex');
+        e.target.reset();
+        cargarSedes();
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+
+    // Nueva máquina: select dinámico con sedes del backend
+    document.getElementById('btn-nueva-maquina').addEventListener('click', async () => {
+      const select = document.querySelector('#form-maquina select[name="sede_id"]');
+      select.innerHTML = '<option value="">Cargando...</option>';
+      try {
+        const sedes = await api('/api/sedes');
+        select.innerHTML = '<option value="">Seleccionar sede...</option>' +
+          sedes.map(s => `<option value="${s.id}">${s.nombre}</option>`).join('');
+      } catch (e) {
+        select.innerHTML = '<option value="">Error al cargar sedes</option>';
+      }
+      document.getElementById('modal-maquina').classList.remove('hidden');
+      document.getElementById('modal-maquina').classList.add('flex');
+    });
+    document.getElementById('btn-cerrar-modal-maquina').addEventListener('click', () => {
+      document.getElementById('modal-maquina').classList.add('hidden');
+      document.getElementById('modal-maquina').classList.remove('flex');
+    });
+    document.getElementById('form-maquina').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const sedeId = parseInt(fd.get('sede_id'), 10);
+      if (!sedeId) {
+        showError('Selecciona una sede.');
+        return;
+      }
+      try {
+        await api('/api/maquinas', {
+          method: 'POST',
+          body: JSON.stringify({
+            nombre: fd.get('nombre'),
+            marca: fd.get('marca'),
+            estado: fd.get('estado'),
+            sede_id: sedeId
+          })
+        });
+        showSuccess('Máquina creada.');
+        document.getElementById('modal-maquina').classList.add('hidden');
+        document.getElementById('modal-maquina').classList.remove('flex');
+        e.target.reset();
+        cargarMaquinas();
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+
+    const busquedaInput = document.getElementById('busqueda-maquinas');
+    const filtroSedeSelect = document.getElementById('filtro-sede-maquinas');
+    if (busquedaInput) busquedaInput.addEventListener('input', aplicarFiltrosMaquinas);
+    if (filtroSedeSelect) filtroSedeSelect.addEventListener('change', aplicarFiltrosMaquinas);
+
+    cargarMaquinas();
+    cargarPendientes();
+
+    const params = new URLSearchParams(window.location.search);
+    const maquinaIdFromUrl = params.get('maquina');
+    if (maquinaIdFromUrl) {
+      (async () => {
+        try {
+          const m = await api('/api/maquinas/' + maquinaIdFromUrl);
+          if (m && m.id) abrirModalReporte(String(m.id), m.codigo_interno || '', m.nombre || '');
+        } catch (_) {}
+      })();
+    }
+  </script>
+</body>
+</html>
