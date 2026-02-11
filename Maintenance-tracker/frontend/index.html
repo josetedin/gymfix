@@ -255,7 +255,7 @@
   </div>
 
   <script>
-    const API_BASE = 'http://127.0.0.1:8001';
+    const API_BASE = 'https://gymfix-xtup.onrender.com';
 
     function showError(msg) {
       const el = document.getElementById('error-msg');
@@ -634,7 +634,7 @@
       if (otro) descripcion = (descripcion ? 'Otro: ' + otro + '. ' + descripcion : 'Otro: ' + otro);
       if (!descripcion) descripcion = 'Sin descripción';
 
-      const reporteUrl = 'http://127.0.0.1:8001/api/reportes';
+      const reporteUrl = API_BASE + '/api/reportes';
       const reportePayload = {
         maquina_id: maquinaId,
         fallas: tipos,
